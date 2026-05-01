@@ -1,0 +1,2732 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safety Heroes 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #1a237e, #283593);
+            color: white;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #uiContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 200px;
+            pointer-events: none;
+        }
+        
+        .hud-item {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .hud-label {
+            font-weight: bold;
+            margin-right: 10px;
+            min-width: 80px;
+        }
+        
+        .meter {
+            height: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            flex-grow: 1;
+        }
+        
+        .meter-fill {
+            height: 100%;
+            transition: width 0.3s;
+        }
+        
+        #health .meter-fill {
+            background: linear-gradient(to right, #e53935, #8bc34a);
+        }
+        
+        #safety .meter-fill {
+            background: linear-gradient(to right, #ff9800, #4caf50);
+        }
+        
+        #time .meter-fill {
+            background: linear-gradient(to right, #2196f3, #00bcd4);
+        }
+        
+        #score {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        #interactionPrompt {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        
+        #inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        
+        .inventory-slot {
+            width: 60px;
+            height: 60px;
+            margin: 0 5px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            position: relative;
+        }
+        
+        .inventory-slot.active {
+            border-color: #4caf50;
+            box-shadow: 0 0 10px #4caf50;
+        }
+
+        .item-icon {
+            font-size: 20px;
+        }
+        
+        #menuScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        #scenarioSelectScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        #settingsScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            padding: 20px;
+        }
+
+        .settings-section {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 10px 0;
+            min-width: 300px;
+            max-width: 400px;
+        }
+
+        .settings-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #ff9800;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .setting-label {
+            font-size: 16px;
+        }
+
+        select, input[type="range"] {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        input[type="range"] {
+            width: 150px;
+        }
+
+        .scenario-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 600px;
+            margin: 20px 0;
+        }
+
+        .scenario-card {
+            background: linear-gradient(to right, #2196f3, #00bcd4);
+            border: none;
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-align: center;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .scenario-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .scenario-card.fire {
+            background: linear-gradient(to right, #ff5722, #ff9800);
+        }
+
+        .scenario-card.flood {
+            background: linear-gradient(to right, #2196f3, #03a9f4);
+        }
+
+        .scenario-card.earthquake {
+            background: linear-gradient(to right, #795548, #8d6e63);
+        }
+
+        .scenario-card.tornado {
+            background: linear-gradient(to right, #9c27b0, #ba68c8);
+        }
+
+        .scenario-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .scenario-description {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .back-button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.2s;
+        }
+
+        .back-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .apply-button {
+            background: linear-gradient(to right, #4caf50, #8bc34a);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+
+        .apply-button:hover {
+            background: linear-gradient(to right, #45a049, #7cb342);
+        }
+        
+        .menu-title {
+            font-size: 48px;
+            margin-bottom: 30px;
+            text-align: center;
+            background: linear-gradient(to right, #ff9800, #ff5722);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            text-shadow: 0 0 10px rgba(255, 152, 0, 0.5);
+        }
+        
+        .menu-subtitle {
+            font-size: 24px;
+            margin-bottom: 50px;
+            text-align: center;
+            color: #bbbbbb;
+        }
+        
+        .menu-button {
+            background: linear-gradient(to right, #2196f3, #00bcd4);
+            border: none;
+            color: white;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 30px;
+            margin: 10px 0;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            min-width: 250px;
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        .menu-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .menu-button.secondary {
+            background: linear-gradient(to right, #ff9800, #ff5722);
+        }
+        
+        #gameOverScreen, #successScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        .result-title {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+        
+        #gameOverScreen .result-title {
+            color: #f44336;
+        }
+        
+        #successScreen .result-title {
+            color: #4caf50;
+        }
+        
+        .result-stats {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            min-width: 300px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+        }
+        
+        #instructions {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 300px;
+            pointer-events: none;
+        }
+        
+        .instruction-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #ff9800;
+        }
+        
+        .instruction-item {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        #hintGuide {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 350px;
+            min-height: 120px;
+            pointer-events: none;
+            border-left: 4px solid #4caf50;
+        }
+        
+        .hint-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #4caf50;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hint-title::before {
+            content: "💡";
+            font-size: 16px;
+        }
+        
+        .hint-content {
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 10px;
+        }
+
+        .hint-progress {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: #bbbbbb;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+        }
+
+        .progress-dot.active {
+            background: #4caf50;
+        }
+
+        .progress-dot.completed {
+            background: #2196f3;
+        }
+        
+        #loadingScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a237e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #4caf50;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            font-size: 18px;
+            color: white;
+        }
+        
+        #progressBar {
+            width: 300px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        
+        #progressFill {
+            height: 100%;
+            background: linear-gradient(to right, #4caf50, #8bc34a);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .debug-info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #00ff00;
+            pointer-events: none;
+        }
+
+        .safety-tip {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 500px;
+            text-align: center;
+            display: none;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .safety-tip h3 {
+            color: #ff9800;
+            margin-bottom: 15px;
+        }
+
+        .safety-tip p {
+            margin-bottom: 15px;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        .close-tip {
+            background: #2196f3;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .npc-dialog {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 400px;
+            display: none;
+            z-index: 100;
+            border-left: 4px solid #2196f3;
+        }
+
+        .npc-name {
+            color: #2196f3;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .npc-message {
+            margin-bottom: 15px;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        .close-dialog {
+            background: #4caf50;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="uiContainer">
+            <div id="hud">
+                <div class="hud-item" id="health">
+                    <div class="hud-label">Health:</div>
+                    <div class="meter">
+                        <div class="meter-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div class="hud-item" id="safety">
+                    <div class="hud-label">Safety:</div>
+                    <div class="meter">
+                        <div class="meter-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div class="hud-item" id="time">
+                    <div class="hud-label">Time:</div>
+                    <div class="meter">
+                        <div class="meter-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div class="hud-item" id="score">
+                    <div class="hud-label">Score:</div>
+                    <div>0</div>
+                </div>
+            </div>
+            
+            <div id="interactionPrompt">
+                Press <span style="color: #4caf50">E</span> to interact
+            </div>
+            
+            <div id="inventory">
+                <div class="inventory-slot" data-slot="0">
+                    <span class="item-icon">1</span>
+                </div>
+                <div class="inventory-slot" data-slot="1">
+                    <span class="item-icon">2</span>
+                </div>
+                <div class="inventory-slot" data-slot="2">
+                    <span class="item-icon">3</span>
+                </div>
+                <div class="inventory-slot" data-slot="3">
+                    <span class="item-icon">4</span>
+                </div>
+                <div class="inventory-slot" data-slot="4">
+                    <span class="item-icon">5</span>
+                </div>
+            </div>
+            
+            <div id="instructions">
+                <div class="instruction-title">Controls</div>
+                <div class="instruction-item">WASD - Move</div>
+                <div class="instruction-item">Mouse - Look around</div>
+                <div class="instruction-item">E - Interact</div>
+                <div class="instruction-item">Space - Jump</div>
+                <div class="instruction-item">Shift - Run</div>
+                <div class="instruction-item">1-5 - Select item</div>
+            </div>
+
+            <div id="hintGuide">
+                <div class="hint-title">Safety Guide</div>
+                <div class="hint-content" id="currentHint">Find the fire alarm and activate it to alert everyone!</div>
+                <div class="hint-progress" id="hintProgress">
+                    <!-- Progress dots will be added dynamically -->
+                </div>
+            </div>
+            
+            <div class="debug-info" id="debugInfo">
+                Game State: Loading...
+            </div>
+        </div>
+
+        <div class="safety-tip" id="safetyTip">
+            <h3 id="tipTitle">Safety Tip</h3>
+            <p id="tipContent">This is a safety tip that will help you learn important emergency procedures.</p>
+            <button class="close-tip" onclick="closeSafetyTip()">Close</button>
+        </div>
+
+        <div class="npc-dialog" id="npcDialog">
+            <div class="npc-name" id="npcName">Character</div>
+            <div class="npc-message" id="npcMessage">Message content here...</div>
+            <button class="close-dialog" onclick="closeDialog()">Continue</button>
+        </div>
+        
+        <div id="loadingScreen">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading Safety Heroes 3D...</div>
+            <div id="progressBar">
+                <div id="progressFill"></div>
+            </div>
+        </div>
+        
+        <div id="menuScreen">
+            <h1 class="menu-title">Safety Heroes 3D</h1>
+            <p class="menu-subtitle">Emergency Preparedness Training for Students</p>
+            <button class="menu-button" id="startGame">Start Training</button>
+            <button class="menu-button secondary" id="scenarioSelect">Select Scenario</button>
+            <button class="menu-button" id="settingsButton">Settings</button>
+        </div>
+
+        <div id="scenarioSelectScreen">
+            <h1 class="menu-title">Choose Disaster Scenario</h1>
+            <div class="scenario-grid">
+                <div class="scenario-card fire" data-scenario="fire">
+                    <div class="scenario-title">🔥 Fire Emergency</div>
+                    <div class="scenario-description">School fire outbreak - learn evacuation, firefighting, and first aid procedures</div>
+                </div>
+                <div class="scenario-card flood" data-scenario="flood">
+                    <div class="scenario-title">🌊 Flood Disaster</div>
+                    <div class="scenario-description">Heavy rainfall causes flooding - practice water safety and evacuation</div>
+                </div>
+                <div class="scenario-card earthquake" data-scenario="earthquake">
+                    <div class="scenario-title">🏗️ Earthquake</div>
+                    <div class="scenario-description">Seismic activity shakes the building - learn drop, cover, and hold procedures</div>
+                </div>
+                <div class="scenario-card tornado" data-scenario="tornado">
+                    <div class="scenario-title">🌪️ Tornado Warning</div>
+                    <div class="scenario-description">Severe weather alert - find shelter and protect against high winds</div>
+                </div>
+            </div>
+            <button class="back-button" id="backToMenu">Back to Menu</button>
+        </div>
+
+        <div id="settingsScreen">
+            <h1 class="menu-title">Settings</h1>
+            <div class="settings-section">
+                <div class="settings-title">Graphics</div>
+                <div class="setting-item">
+                    <span class="setting-label">Quality:</span>
+                    <select id="graphicsQuality">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <span class="setting-label">Shadows:</span>
+                    <input type="checkbox" id="enableShadows" checked>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="settings-title">Controls</div>
+                <div class="setting-item">
+                    <span class="setting-label">Mouse Sensitivity:</span>
+                    <input type="range" id="mouseSensitivity" min="0.001" max="0.005" step="0.0001" value="0.002">
+                    <span id="sensitivityValue">0.002</span>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="settings-title">Audio</div>
+                <div class="setting-item">
+                    <span class="setting-label">Volume:</span>
+                    <input type="range" id="audioVolume" min="0" max="100" value="50">
+                    <span id="volumeValue">50%</span>
+                </div>
+            </div>
+            <div class="settings-section">
+                <div class="settings-title">Accessibility</div>
+                <div class="setting-item">
+                    <span class="setting-label">Color Blind Mode:</span>
+                    <input type="checkbox" id="colorBlindMode">
+                </div>
+                <div class="setting-item">
+                    <span class="setting-label">High Contrast:</span>
+                    <input type="checkbox" id="highContrast">
+                </div>
+            </div>
+            <button class="apply-button" id="applySettings">Apply Settings</button>
+            <button class="back-button" id="backToMenuSettings">Back to Menu</button>
+        </div>
+        <div id="gameOverScreen">
+            <h1 class="result-title">Training Failed</h1>
+            <div class="result-stats">
+                <div class="stat-item">
+                    <span>Score:</span>
+                    <span id="finalScore">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Time:</span>
+                    <span id="finalTime">0:00</span>
+                </div>
+                <div class="stat-item">
+                    <span>Safety Rating:</span>
+                    <span id="safetyRating">Poor</span>
+                </div>
+            </div>
+            <button class="menu-button" id="retryButton">Retry Scenario</button>
+            <button class="menu-button secondary" id="menuButton">Return to Menu</button>
+        </div>
+        
+        <div id="successScreen">
+            <h1 class="result-title">Training Complete!</h1>
+            <div class="result-stats">
+                <div class="stat-item">
+                    <span>Score:</span>
+                    <span id="successScore">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Time:</span>
+                    <span id="successTime">0:00</span>
+                </div>
+                <div class="stat-item">
+                    <span>Safety Rating:</span>
+                    <span id="successRating">Excellent</span>
+                </div>
+                <div class="stat-item">
+                    <span>Badges Earned:</span>
+                    <span id="badgesEarned">Fire Safety Expert</span>
+                </div>
+            </div>
+            <button class="menu-button" id="nextScenario">Next Scenario</button>
+            <button class="menu-button secondary" id="successMenuButton">Return to Menu</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Game State
+        const gameState = {
+            current: 'loading',
+            scenario: 'fire',
+            score: 0,
+            health: 100,
+            safety: 100,
+            time: 180,
+            maxTime: 180,
+            inventory: [null, null, null, null, null],
+            activeSlot: 0,
+            playerPosition: { x: 0, y: 1.6, z: 5 },
+            moveForward: false,
+            moveBackward: false,
+            moveLeft: false,
+            moveRight: false,
+            isRunning: false,
+            velocity: new THREE.Vector3(),
+            direction: new THREE.Vector3(),
+            timerInterval: null,
+            settings: {
+                graphicsQuality: 'medium',
+                enableShadows: true,
+                mouseSensitivity: 0.002,
+                audioVolume: 50,
+                colorBlindMode: false,
+                highContrast: false
+            },
+            objectives: [],
+            npcs: [],
+            equipment: {},
+            currentStep: 0,
+            hints: []
+        };
+
+        // Scenario configurations
+        const scenarioConfigs = {
+            fire: {
+                objectives: [
+                    { id: 'alarm', completed: false, description: 'Activate fire alarm', hint: 'Find and activate the red fire alarm on the wall' },
+                    { id: 'extinguisher', completed: false, description: 'Use fire extinguisher on fire', hint: 'Locate the red fire extinguisher and use it on the fire' },
+                    { id: 'firstaid', completed: false, description: 'Use first aid kit on injured student', hint: 'Find the first aid kit and help the injured student' },
+                    { id: 'rescue', completed: false, description: 'Rescue all students and staff', hint: 'Find and help all remaining people in the building' },
+                    { id: 'evacuate', completed: false, description: 'Evacuate through emergency exit', hint: 'Exit through the green emergency exit door' }
+                ],
+                npcs: [
+                    { 
+                        id: 1, 
+                        name: 'Emma - Student', 
+                        position: { x: 5, y: 0, z: 5 }, 
+                        rescued: false, 
+                        dialog: "Help! The smoke is getting thick! I remember from safety class we should stay low where the air is better.",
+                        description: "14-year-old student, knows basic safety procedures but is panicking",
+                        needsHelp: true
+                    },
+                    { 
+                        id: 2, 
+                        name: 'Mr. Davis - Teacher', 
+                        position: { x: -3, y: 0, z: 8 }, 
+                        rescued: false, 
+                        dialog: "Everyone stay calm! Remember our evacuation drill - move quickly but don't run. Check doors for heat before opening!",
+                        description: "Safety coordinator teacher, trained in emergency procedures",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 3, 
+                        name: 'Mr. Chen - Janitor', 
+                        position: { x: 8, y: 0, z: -5 }, 
+                        rescued: false, 
+                        dialog: "I know this building well! The nearest emergency exit is to the east. Avoid the west hallway - that's where the fire started!",
+                        description: "School janitor, knows all building layouts and emergency equipment locations",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 4, 
+                        name: 'Alex - Injured Student', 
+                        position: { x: -8, y: 0, z: 0 }, 
+                        rescued: false, 
+                        dialog: "My ankle! I fell while running... It really hurts! I think I need medical help.",
+                        description: "16-year-old student, injured during evacuation, requires first aid",
+                        needsHelp: true
+                    }
+                ],
+                equipment: {
+                    extinguisher: {
+                        name: "Fire Extinguisher",
+                        type: "ABC Dry Chemical",
+                        usage: "PASS Technique: Pull pin, Aim at base, Squeeze handle, Sweep side to side",
+                        capacity: "5-20 seconds of discharge time",
+                        effectiveOn: "Paper, wood, electrical, flammable liquids"
+                    },
+                    firstaid: {
+                        name: "First Aid Kit",
+                        contents: "Bandages, gauze, antiseptic wipes, gloves, scissors, emergency blanket",
+                        usage: "Stop bleeding, prevent infection, treat minor injuries",
+                        limitations: "For emergency use only until professional help arrives"
+                    },
+                    alarm: {
+                        name: "Fire Alarm Pull Station",
+                        purpose: "Alert entire building of emergency",
+                        activation: "Pull down handle, break glass if necessary",
+                        response: "Automatic emergency services notification"
+                    }
+                },
+                hints: [
+                    "Emergency! A fire has started in the classroom. First priority: ACTIVATE THE FIRE ALARM to alert everyone in the building.",
+                    "Good! The alarm is activated. Now find the FIRE EXTINGUISHER - it's red and mounted on the wall. We need to contain the fire.",
+                    "Excellent! You have the extinguisher. Now use it on the FIRE SOURCE in the classroom. Remember PASS technique!",
+                    "Fire is out! Now check for injured people. Find the FIRST AID KIT - it has a white case with red cross.",
+                    "You have medical supplies! Find the INJURED STUDENT who needs help. He's in pain and can't walk properly.",
+                    "Good medical response! Now help the remaining students and staff. Make sure everyone is accounted for.",
+                    "Everyone is safe! Now EVACUATE through the EMERGENCY EXIT. Meet at the designated assembly point outside."
+                ]
+            },
+            flood: {
+                objectives: [
+                    { id: 'highground', completed: false, description: 'Find high ground', hint: 'Move to the upper levels away from rising water' },
+                    { id: 'lifevest', completed: false, description: 'Equip life vests', hint: 'Locate life vests in the storage room' },
+                    { id: 'rescueboat', completed: false, description: 'Use rescue boat for evacuation', hint: 'Find the inflatable boat and help others board' },
+                    { id: 'rescue', completed: false, description: 'Rescue trapped students', hint: 'Help students who are stuck in flooded areas' },
+                    { id: 'evacuate', completed: false, description: 'Evacuate to safety', hint: 'Reach the designated safe zone outside' }
+                ],
+                npcs: [
+                    { 
+                        id: 1, 
+                        name: 'Emma - Student', 
+                        position: { x: 5, y: 2, z: 5 }, 
+                        rescued: false, 
+                        dialog: "The water is rising fast! We need to get to higher ground quickly!",
+                        description: "Student panicking in rising water",
+                        needsHelp: true
+                    },
+                    { 
+                        id: 2, 
+                        name: 'Mr. Davis - Teacher', 
+                        position: { x: -3, y: 3, z: 8 }, 
+                        rescued: false, 
+                        dialog: "Stay calm and help each other. Remember: Never swim against strong currents!",
+                        description: "Teacher directing evacuation",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 3, 
+                        name: 'Mr. Chen - Janitor', 
+                        position: { x: 8, y: 1, z: -5 }, 
+                        rescued: false, 
+                        dialog: "The life vests are in the gym storage. I'll help get the boat ready!",
+                        description: "Janitor assisting with equipment",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 4, 
+                        name: 'Alex - Student', 
+                        position: { x: -8, y: 0.5, z: 0 }, 
+                        rescued: false, 
+                        dialog: "I can't swim well! Please help me get a life vest!",
+                        description: "Student afraid of water",
+                        needsHelp: true
+                    }
+                ],
+                equipment: {
+                    lifevest: {
+                        name: "Life Vest",
+                        type: "Personal Flotation Device",
+                        usage: "Wear over clothing, adjust straps tightly, stay calm",
+                        capacity: "Supports 100-300 lbs depending on size",
+                        effectiveOn: "All water emergencies"
+                    },
+                    firstaid: {
+                        name: "First Aid Kit",
+                        contents: "Waterproof bandages, antiseptic, thermal blankets",
+                        usage: "Treat hypothermia, wounds from debris",
+                        limitations: "Keep dry and use quickly"
+                    },
+                    boat: {
+                        name: "Inflatable Rescue Boat",
+                        purpose: "Evacuate multiple people from flooded areas",
+                        capacity: "4-6 people",
+                        usage: "Inflate, board carefully, paddle to safety"
+                    }
+                },
+                hints: [
+                    "Flood alert! Water is rising rapidly. First: FIND HIGH GROUND to avoid the flood waters.",
+                    "Good! You're on higher ground. Now locate LIFE VESTS - they're in bright orange packages.",
+                    "Life vests equipped! Find the RESCUE BOAT in the storage area to help evacuate others.",
+                    "Boat ready! Use it to RESCUE trapped students in lower areas. Help them board safely.",
+                    "All rescued! Now EVACUATE to the safe zone. Remember: Never go back into flood waters!"
+                ]
+            },
+            earthquake: {
+                objectives: [
+                    { id: 'cover', completed: false, description: 'Drop, cover, and hold on', hint: 'Find sturdy furniture to protect yourself' },
+                    { id: 'aftershock', completed: false, description: 'Prepare for aftershocks', hint: 'Stay in safe position until shaking stops' },
+                    { id: 'firstaid', completed: false, description: 'Provide first aid to injured', hint: 'Locate first aid kit for cuts and bruises' },
+                    { id: 'rescue', completed: false, description: 'Help trapped individuals', hint: 'Check for people under fallen debris' },
+                    { id: 'evacuate', completed: false, description: 'Evacuate to open area', hint: 'Move outside away from buildings' }
+                ],
+                npcs: [
+                    { 
+                        id: 1, 
+                        name: 'Emma - Student', 
+                        position: { x: 5, y: 0, z: 5 }, 
+                        rescued: false, 
+                        dialog: "The ground is shaking! Remember: Drop, cover, hold on!",
+                        description: "Student following safety protocol",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 2, 
+                        name: 'Mr. Davis - Teacher', 
+                        position: { x: -3, y: 0, z: 8 }, 
+                        rescued: false, 
+                        dialog: "Aftershocks can be dangerous. Stay away from windows and heavy objects!",
+                        description: "Teacher monitoring situation",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 3, 
+                        name: 'Mr. Chen - Janitor', 
+                        position: { x: 8, y: 0, z: -5 }, 
+                        rescued: false, 
+                        dialog: "I see some debris blocking the exit. Let's clear a safe path!",
+                        description: "Janitor helping with rescue",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 4, 
+                        name: 'Alex - Injured Student', 
+                        position: { x: -8, y: 0, z: 0 }, 
+                        rescued: false, 
+                        dialog: "A shelf fell on my leg! I need help getting out from under it.",
+                        description: "Student trapped by falling objects",
+                        needsHelp: true
+                    }
+                ],
+                equipment: {
+                    firstaid: {
+                        name: "First Aid Kit",
+                        contents: "Bandages for cuts, splints for fractures, dust masks",
+                        usage: "Treat injuries from falling debris",
+                        limitations: "Check for spinal injuries before moving"
+                    },
+                    helmet: {
+                        name: "Safety Helmet",
+                        purpose: "Protect head from falling objects",
+                        usage: "Wear during shaking and aftershocks"
+                    }
+                },
+                hints: [
+                    "Earthquake! DROP to the ground, COVER under sturdy furniture, HOLD ON until shaking stops.",
+                    "Shaking continues! Stay in position and PREPARE FOR AFTERSHOCKS - they can be just as strong.",
+                    "Aftershocks over. Now provide FIRST AID to anyone injured by falling objects.",
+                    "Medical help given. RESCUE trapped individuals carefully - check for stable structures first.",
+                    "All safe! EVACUATE to an open area away from buildings, power lines, and trees."
+                ]
+            },
+            tornado: {
+                objectives: [
+                    { id: 'shelter', completed: false, description: 'Find tornado shelter', hint: 'Head to the interior hallways away from windows' },
+                    { id: 'secure', completed: false, description: 'Secure loose objects', hint: 'Close doors and cover head' },
+                    { id: 'rescue', completed: false, description: 'Help others to shelter', hint: 'Assist students and staff to safe areas' },
+                    { id: 'waitout', completed: false, description: 'Wait out the tornado', hint: 'Stay in shelter until all-clear signal' },
+                    { id: 'evacuate', completed: false, description: 'Evacuate after tornado', hint: 'Check for damage and exit carefully' }
+                ],
+                npcs: [
+                    { 
+                        id: 1, 
+                        name: 'Emma - Student', 
+                        position: { x: 5, y: 0, z: 5 }, 
+                        rescued: false, 
+                        dialog: "The wind is howling! We need to get to the safest room now!",
+                        description: "Student seeking shelter",
+                        needsHelp: true
+                    },
+                    { 
+                        id: 2, 
+                        name: 'Mr. Davis - Teacher', 
+                        position: { x: -3, y: 0, z: 8 }, 
+                        rescued: false, 
+                        dialog: "Tornado protocol: Interior rooms, no windows, cover your head with hands or padding!",
+                        description: "Teacher leading to shelter",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 3, 
+                        name: 'Mr. Chen - Janitor', 
+                        position: { x: 8, y: 0, z: -5 }, 
+                        rescued: false, 
+                        dialog: "I've secured the doors. Stay low and away from anything that can fly!",
+                        description: "Janitor preparing shelter",
+                        needsHelp: false
+                    },
+                    { 
+                        id: 4, 
+                        name: 'Alex - Student', 
+                        position: { x: -8, y: 0, z: 0 }, 
+                        rescued: false, 
+                        dialog: "I'm scared of the noise! Can you help me get to the shelter?",
+                        description: "Student needing assistance",
+                        needsHelp: true
+                    }
+                ],
+                equipment: {
+                    helmet: {
+                        name: "Safety Helmet",
+                        purpose: "Protect from flying debris",
+                        usage: "Wear during high winds"
+                    },
+                    blanket: {
+                        name: "Emergency Blanket",
+                        purpose: "Protect from debris and shock",
+                        usage: "Cover body and head"
+                    }
+                },
+                hints: [
+                    "Tornado warning! FIND SHELTER in interior rooms away from windows and exterior walls.",
+                    "In shelter! Now SECURE the area - close doors, cover windows, protect your head.",
+                    "Area secured. Help RESCUE others to the shelter quickly but safely.",
+                    "Everyone sheltered! WAIT OUT the tornado - stay low and covered until it's over.",
+                    "Tornado passed! Carefully EVACUATE and check for injuries and damage."
+                ]
+            }
+        };
+
+        function loadScenarioConfig(scenario) {
+            const config = scenarioConfigs[scenario] || scenarioConfigs.fire;
+            gameState.objectives = [...config.objectives];
+            gameState.npcs = [...config.npcs];
+            gameState.equipment = { ...config.equipment };
+            gameState.hints = [...config.hints];
+        }
+
+        // Three.js variables
+        let scene, camera, renderer;
+        let clock;
+        let objects = [];
+        let interactiveObjects = [];
+        let fireParticles = [];
+        let npcMeshes = [];
+        let debugMode = false;
+        
+        // Movement variables
+        let moveSpeed = 0.1;
+        let runSpeed = 0.2;
+        let jumpForce = 0.3;
+        let isOnGround = true;
+        let verticalVelocity = 0;
+        const gravity = -0.02;
+
+        // Mouse control variables
+        let isMouseLocked = false;
+        let pitch = 0;
+        let yaw = 0;
+        const mouseSensitivity = 0.002;
+
+        // Initialize the game
+        function updateSceneSettings() {
+            if (gameState.settings.enableShadows && renderer.shadowMap) {
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            } else {
+                renderer.shadowMap.enabled = false;
+            }
+            
+            // Adjust fog density based on graphics quality
+            let fogDensity = 0.1;
+            if (gameState.settings.graphicsQuality === 'low') {
+                fogDensity = 0.2;
+            } else if (gameState.settings.graphicsQuality === 'high') {
+                fogDensity = 0.05;
+            }
+            scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
+            scene.fog.density = fogDensity;
+        }
+
+        function init() {
+            console.log("Initializing game...");
+            updateDebugInfo("Initializing Three.js...");
+            
+            clock = new THREE.Clock();
+            
+            try {
+                // Set up Three.js scene
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
+                
+                // Set up camera
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 1.6, 5);
+                
+                // Set up renderer
+                const canvas = document.getElementById('gameCanvas');
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(window.devicePixelRatio);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                
+                updateSceneSettings();
+                
+                // Initialize lighting and environment
+                initLighting();
+                initEnvironment();
+                
+                updateDebugInfo("Three.js initialized successfully");
+            } catch (error) {
+                console.error("Initialization error:", error);
+                updateDebugInfo("Initialization failed: " + error.message);
+            }
+        }
+        
+        function initLighting() {
+            // Ambient light
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            // Directional light (sun)
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 50, 25);
+            directionalLight.castShadow = gameState.settings.enableShadows;
+            if (gameState.settings.enableShadows) {
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                directionalLight.shadow.camera.near = 0.5;
+                directionalLight.shadow.camera.far = 500;
+                directionalLight.shadow.camera.left = -50;
+                directionalLight.shadow.camera.right = 50;
+                directionalLight.shadow.camera.top = 50;
+                directionalLight.shadow.camera.bottom = -50;
+            }
+            scene.add(directionalLight);
+            
+            // Point light for fire effect
+            const fireLight = new THREE.PointLight(0xff4400, 1, 15);
+            fireLight.position.set(0, 2, -10);
+            scene.add(fireLight);
+        }
+        
+        function initEnvironment() {
+            updateDebugInfo("Creating environment...");
+
+            // Floor
+            const floorGeometry = new THREE.PlaneGeometry(50, 50);
+            const floorMaterial = new THREE.MeshLambertMaterial({ color: 0x808080 });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = gameState.settings.enableShadows;
+            scene.add(floor);
+            objects.push(floor);
+
+            // Scenario-specific floor modifications
+            if (gameState.scenario === 'flood') {
+                floor.material.color.setHex(0x4169E1); // blue floor for water
+                // Add water plane
+                const waterGeometry = new THREE.PlaneGeometry(50, 50);
+                const waterMaterial = new THREE.MeshBasicMaterial({ color: 0x1e90ff, transparent: true, opacity: 0.3 });
+                const water = new THREE.Mesh(waterGeometry, waterMaterial);
+                water.rotation.x = -Math.PI / 2;
+                water.position.y = 0.05;
+                scene.add(water);
+                objects.push(water);
+            } else if (gameState.scenario === 'earthquake') {
+                // Add debris piles
+                for (let i = 0; i < 8; i++) {
+                    const debrisGeometry = new THREE.BoxGeometry(1 + Math.random(), 0.5 + Math.random(), 1 + Math.random());
+                    const debrisMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                    const debris = new THREE.Mesh(debrisGeometry, debrisMaterial);
+                    debris.position.set(Math.random() * 40 - 20, 0.25 + Math.random() * 0.5, Math.random() * 40 - 20);
+                    debris.castShadow = true;
+                    debris.receiveShadow = true;
+                    scene.add(debris);
+                    objects.push(debris);
+                }
+                // Add cracks in walls (simplified as darker patches)
+                const crackGeometry = new THREE.PlaneGeometry(2, 0.1);
+                const crackMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+                for (let i = 0; i < 5; i++) {
+                    const crack = new THREE.Mesh(crackGeometry, crackMaterial);
+                    crack.position.set(Math.random() * 40 - 20, Math.random() * 8 + 1, -24.9);
+                    scene.add(crack);
+                    objects.push(crack);
+                }
+            } else if (gameState.scenario === 'tornado') {
+                // Add scattered debris and damaged objects
+                for (let i = 0; i < 12; i++) {
+                    const debrisGeometry = new THREE.BoxGeometry(0.5 + Math.random(), 0.3 + Math.random(), 0.5 + Math.random());
+                    const debrisMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+                    const debris = new THREE.Mesh(debrisGeometry, debrisMaterial);
+                    debris.position.set(Math.random() * 40 - 20, 0.15 + Math.random() * 0.3, Math.random() * 40 - 20);
+                    debris.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+                    debris.castShadow = true;
+                    debris.receiveShadow = true;
+                    scene.add(debris);
+                    objects.push(debris);
+                }
+                // Change sky to stormy
+                scene.background = new THREE.Color(0x4B5320); // dark gray
+                scene.fog = new THREE.Fog(0x4B5320, 10, 40);
+            }
+
+            // Walls
+            const wallMaterial = new THREE.MeshLambertMaterial({ color: 0xE8E8E8 });
+
+            // Back wall
+            const backWallGeometry = new THREE.BoxGeometry(50, 10, 0.5);
+            const backWall = new THREE.Mesh(backWallGeometry, wallMaterial);
+            backWall.position.set(0, 5, -25);
+            backWall.castShadow = gameState.settings.enableShadows;
+            backWall.receiveShadow = gameState.settings.enableShadows;
+            scene.add(backWall);
+            objects.push(backWall);
+
+            // Front wall (with opening for door)
+            const frontWallGeometry = new THREE.BoxGeometry(40, 10, 0.5);
+            const frontWall = new THREE.Mesh(frontWallGeometry, wallMaterial);
+            frontWall.position.set(0, 5, 25);
+            frontWall.castShadow = gameState.settings.enableShadows;
+            frontWall.receiveShadow = gameState.settings.enableShadows;
+            scene.add(frontWall);
+            objects.push(frontWall);
+
+            // Left wall
+            const leftWallGeometry = new THREE.BoxGeometry(0.5, 10, 50);
+            const leftWall = new THREE.Mesh(leftWallGeometry, wallMaterial);
+            leftWall.position.set(-25, 5, 0);
+            leftWall.castShadow = gameState.settings.enableShadows;
+            leftWall.receiveShadow = gameState.settings.enableShadows;
+            scene.add(leftWall);
+            objects.push(leftWall);
+
+            // Right wall
+            const rightWallGeometry = new THREE.BoxGeometry(0.5, 10, 50);
+            const rightWall = new THREE.Mesh(rightWallGeometry, wallMaterial);
+            rightWall.position.set(25, 5, 0);
+            rightWall.castShadow = gameState.settings.enableShadows;
+            rightWall.receiveShadow = gameState.settings.enableShadows;
+            scene.add(rightWall);
+            objects.push(rightWall);
+
+            // Classroom objects
+            createClassroomObjects();
+
+            // Create scenario-specific equipment
+            if (gameState.scenario === 'fire') {
+                createFireSource(0, 0.5, -10);
+                createFireExtinguisher(-10, 1, -5);
+                createFireAlarm(8, 1.7, -24);
+            } else if (gameState.scenario === 'flood') {
+                createLifeVest(0, 1, -10);
+                createBoat(10, 0.5, 0);
+                createStairs(5, 0, 5);
+            } else if (gameState.scenario === 'earthquake') {
+                createHelmet(0, 1, -10);
+            } else if (gameState.scenario === 'tornado') {
+                createHelmet(0, 1, -10);
+                createBlanket(10, 1, 0);
+            }
+
+            // Common equipment
+            createFirstAidKit(12, 1, 15);
+            createEmergencyExit(0, 0, 24);
+            createEmergencyWindow(-15, 2, 24);
+            createSafetyPosters();
+            createNPCs();
+
+            updateDebugInfo("Environment created");
+        }
+        
+        function createClassroomObjects() {
+            // Desks and chairs
+            const deskGeometry = new THREE.BoxGeometry(2, 1, 1);
+            const deskMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const chairGeometry = new THREE.BoxGeometry(0.8, 1.2, 0.8);
+            const chairMaterial = new THREE.MeshLambertMaterial({ color: 0x4169E1 });
+            const bookGeometry = new THREE.BoxGeometry(0.3, 0.05, 0.2);
+            const bookMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const deskX = -6 + i * 4;
+                    const deskZ = -10 + j * 4;
+
+                    // Desk
+                    const desk = new THREE.Mesh(deskGeometry, deskMaterial);
+                    desk.position.set(deskX, 0.5, deskZ);
+                    desk.castShadow = true;
+                    desk.receiveShadow = true;
+                    scene.add(desk);
+                    objects.push(desk);
+
+                    // Add desk to interactiveObjects with scenario-specific interaction
+                    interactiveObjects.push({
+                        type: 'desk',
+                        mesh: desk,
+                        position: { x: deskX, y: 0.5, z: deskZ },
+                        interactable: true,
+                        onInteract: () => {
+                            if (gameState.scenario === 'earthquake') {
+                                // Hide under desk: simulate by moving camera down and showing message
+                                camera.position.y = 0.8; // crouch height
+                                showMessage("You are hiding under the desk. Stay low and protect your head!");
+                                updateDebugInfo("Player hiding under desk during earthquake");
+                                showSafetyTip("Earthquake Safety", "During an earthquake, DROP, COVER, and HOLD ON. Hide under sturdy furniture like desks to protect yourself from falling debris.");
+                            } else if (gameState.scenario === 'flood') {
+                                // Move player up a floor: simulate by increasing camera y position
+                                camera.position.y += 3; // move up one floor
+                                showMessage("You moved to a higher floor to avoid floodwaters.");
+                                updateDebugInfo("Player moved up a floor during flood");
+                                showSafetyTip("Flood Safety", "Move to higher ground immediately during floods to avoid rising water levels.");
+                            } else {
+                                showMessage("This desk is not useful to interact with in this scenario.");
+                            }
+                        }
+                    });
+
+                    // Chair
+                    const chair = new THREE.Mesh(chairGeometry, chairMaterial);
+                    chair.position.set(deskX, 0.6, deskZ + 1.2);
+                    chair.castShadow = true;
+                    chair.receiveShadow = true;
+                    scene.add(chair);
+                    objects.push(chair);
+
+                    // Books on desk
+                    for (let k = 0; k < 2; k++) {
+                        const book = new THREE.Mesh(bookGeometry, bookMaterial);
+                        book.position.set(deskX - 0.5 + k * 0.4, 1.05, deskZ - 0.2);
+                        book.castShadow = true;
+                        scene.add(book);
+                        objects.push(book);
+                    }
+                }
+            }
+
+            // Teacher's desk
+            const teacherDeskGeometry = new THREE.BoxGeometry(4, 1, 2);
+            const teacherDesk = new THREE.Mesh(teacherDeskGeometry, deskMaterial);
+            teacherDesk.position.set(0, 0.5, -15);
+            teacherDesk.castShadow = true;
+            teacherDesk.receiveShadow = true;
+            scene.add(teacherDesk);
+            objects.push(teacherDesk);
+
+            // Add teacher's desk to interactiveObjects with same interaction as normal desks
+            interactiveObjects.push({
+                type: 'desk',
+                mesh: teacherDesk,
+                position: { x: 0, y: 0.5, z: -15 },
+                interactable: true,
+                onInteract: () => {
+                    if (gameState.scenario === 'earthquake') {
+                        camera.position.y = 0.8;
+                        showMessage("You are hiding under the teacher's desk. Stay low and protect your head!");
+                        updateDebugInfo("Player hiding under teacher's desk during earthquake");
+                        showSafetyTip("Earthquake Safety", "During an earthquake, DROP, COVER, and HOLD ON. Hide under sturdy furniture like desks to protect yourself from falling debris.");
+                    } else if (gameState.scenario === 'flood') {
+                        camera.position.y += 3;
+                        showMessage("You moved to a higher floor to avoid floodwaters.");
+                        updateDebugInfo("Player moved up a floor during flood");
+                        showSafetyTip("Flood Safety", "Move to higher ground immediately during floods to avoid rising water levels.");
+                    } else {
+                        showMessage("This desk is not useful to interact with in this scenario.");
+                    }
+                }
+            });
+
+            // Teacher's chair
+            const teacherChair = new THREE.Mesh(chairGeometry, new THREE.MeshLambertMaterial({ color: 0x8B4513 }));
+            teacherChair.position.set(0, 0.6, -13.5);
+            teacherChair.castShadow = true;
+            teacherChair.receiveShadow = true;
+            scene.add(teacherChair);
+            objects.push(teacherChair);
+
+            // Whiteboard
+            const whiteboardGeometry = new THREE.BoxGeometry(6, 3, 0.1);
+            const whiteboardMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const whiteboard = new THREE.Mesh(whiteboardGeometry, whiteboardMaterial);
+            whiteboard.position.set(0, 2, -24.5);
+            whiteboard.castShadow = true;
+            whiteboard.receiveShadow = true;
+            scene.add(whiteboard);
+            objects.push(whiteboard);
+
+            // Projector screen
+            const screenGeometry = new THREE.PlaneGeometry(4, 3);
+            const screenMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF, side: THREE.DoubleSide });
+            const screen = new THREE.Mesh(screenGeometry, screenMaterial);
+            screen.position.set(0, 2, -24.4);
+            scene.add(screen);
+            objects.push(screen);
+
+            // Clock
+            const clockGeometry = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 16);
+            const clockMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const clock = new THREE.Mesh(clockGeometry, clockMaterial);
+            clock.position.set(10, 3, -24);
+            clock.rotation.x = Math.PI / 2;
+            scene.add(clock);
+            objects.push(clock);
+
+            // Clock face
+            const clockFaceGeometry = new THREE.CircleGeometry(0.25, 16);
+            const clockFaceMaterial = new THREE.MeshLambertMaterial({ color: 0xF0F0F0 });
+            const clockFace = new THREE.Mesh(clockFaceGeometry, clockFaceMaterial);
+            clockFace.position.set(10, 3.01, -24);
+            clockFace.rotation.x = Math.PI / 2;
+            scene.add(clockFace);
+            objects.push(clockFace);
+
+            // Trash can
+            const trashGeometry = new THREE.CylinderGeometry(0.3, 0.25, 0.8, 8);
+            const trashMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const trash = new THREE.Mesh(trashGeometry, trashMaterial);
+            trash.position.set(-20, 0.4, -20);
+            scene.add(trash);
+            objects.push(trash);
+
+            // Bulletin board
+            const boardGeometry = new THREE.PlaneGeometry(3, 2);
+            const boardMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513, side: THREE.DoubleSide });
+            const board = new THREE.Mesh(boardGeometry, boardMaterial);
+            board.position.set(-24, 2, 0);
+            board.rotation.y = Math.PI / 2;
+            scene.add(board);
+            objects.push(board);
+        }
+        
+        function createFireSource(x, y, z) {
+            const fireGeometry = new THREE.BoxGeometry(2, 2, 2);
+            const fireMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xff4400,
+                transparent: true,
+                opacity: 0.7
+            });
+            const fire = new THREE.Mesh(fireGeometry, fireMaterial);
+            fire.position.set(x, y, z);
+            scene.add(fire);
+            fireParticles.push(fire);
+            
+            interactiveObjects.push({
+                type: 'fire',
+                mesh: fire,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    if (gameState.inventory[gameState.activeSlot] === 'extinguisher') {
+                        scene.remove(fire);
+                        const index = fireParticles.indexOf(fire);
+                        if (index > -1) fireParticles.splice(index, 1);
+                        gameState.objectives.find(obj => obj.id === 'extinguisher').completed = true;
+                        updateScore(100);
+                        showMessage("Fire extinguished! Good job!");
+                        updateDebugInfo("Fire extinguished! Objective completed.");
+                        updateHintGuide();
+                        showSafetyTip("Fire Extinguisher Success", "Excellent! You used the PASS technique correctly. Remember: Always keep your back to an exit and never turn your back on a fire until you're sure it's out.");
+                    } else {
+                        showMessage("You need a fire extinguisher to put out the fire!");
+                        updateDebugInfo("Need fire extinguisher to put out fire");
+                    }
+                }
+            });
+        }
+        
+        function createEmergencyExit(x, y, z) {
+            const exitSignGeometry = new THREE.BoxGeometry(2, 0.5, 0.1);
+            const exitSignMaterial = new THREE.MeshLambertMaterial({ color: 0x00FF00 });
+            const exitSign = new THREE.Mesh(exitSignGeometry, exitSignMaterial);
+            exitSign.position.set(x, y + 3, z);
+            scene.add(exitSign);
+            
+            interactiveObjects.push({
+                type: 'exit',
+                mesh: exitSign,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    const allCompleted = gameState.objectives.every(obj => obj.completed);
+                    if (allCompleted) {
+                        completeScenario();
+                    } else {
+                        const incomplete = gameState.objectives.filter(obj => !obj.completed);
+                        showMessage(`Complete all objectives first! Remaining: ${incomplete.map(obj => obj.description).join(', ')}`);
+                        updateDebugInfo(`Objectives remaining: ${incomplete.length}`);
+                    }
+                }
+            });
+        }
+        
+        function createFireExtinguisher(x, y, z) {
+            // Create extinguisher group for better organization
+            const extinguisherGroup = new THREE.Group();
+
+            // Main cylinder body
+            const bodyGeometry = new THREE.CylinderGeometry(0.25, 0.28, 0.9, 16);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.45;
+            extinguisherGroup.add(body);
+
+            // Top cap
+            const capGeometry = new THREE.CylinderGeometry(0.26, 0.26, 0.05, 16);
+            const capMaterial = new THREE.MeshLambertMaterial({ color: 0xCCCCCC });
+            const cap = new THREE.Mesh(capGeometry, capMaterial);
+            cap.position.y = 0.925;
+            extinguisherGroup.add(cap);
+
+            // Handle
+            const handleGeometry = new THREE.TorusGeometry(0.15, 0.03, 8, 16, Math.PI);
+            const handleMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+            handle.position.set(0, 0.8, 0.15);
+            handle.rotation.x = Math.PI / 2;
+            extinguisherGroup.add(handle);
+
+            // Nozzle
+            const nozzleGeometry = new THREE.CylinderGeometry(0.02, 0.04, 0.1, 8);
+            const nozzleMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const nozzle = new THREE.Mesh(nozzleGeometry, nozzleMaterial);
+            nozzle.position.set(0, 0.75, 0.25);
+            extinguisherGroup.add(nozzle);
+
+            // Pressure gauge
+            const gaugeGeometry = new THREE.CylinderGeometry(0.04, 0.04, 0.02, 8);
+            const gaugeMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const gauge = new THREE.Mesh(gaugeGeometry, gaugeMaterial);
+            gauge.position.set(0.2, 0.7, 0.2);
+            extinguisherGroup.add(gauge);
+
+            // Gauge face
+            const gaugeFaceGeometry = new THREE.CircleGeometry(0.035, 8);
+            const gaugeFaceMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            const gaugeFace = new THREE.Mesh(gaugeFaceGeometry, gaugeFaceMaterial);
+            gaugeFace.position.set(0.2, 0.71, 0.21);
+            extinguisherGroup.add(gaugeFace);
+
+            // Label
+            const labelGeometry = new THREE.PlaneGeometry(0.4, 0.15);
+            const labelMaterial = new THREE.MeshLambertMaterial({
+                color: 0xFFFFFF,
+                transparent: true,
+                opacity: 0.9
+            });
+            const label = new THREE.Mesh(labelGeometry, labelMaterial);
+            label.position.set(0, 0.4, 0.26);
+            extinguisherGroup.add(label);
+
+            // Label text (simulated with smaller rectangles)
+            const textGeometry = new THREE.PlaneGeometry(0.35, 0.08);
+            const textMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const text = new THREE.Mesh(textGeometry, textMaterial);
+            text.position.set(0, 0.4, 0.27);
+            extinguisherGroup.add(text);
+
+            extinguisherGroup.position.set(x, y, z);
+            scene.add(extinguisherGroup);
+
+            interactiveObjects.push({
+                type: 'extinguisher',
+                mesh: extinguisherGroup,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    if (!gameState.inventory.includes('extinguisher')) {
+                        const emptySlot = gameState.inventory.findIndex(slot => slot === null);
+                        if (emptySlot !== -1) {
+                            gameState.inventory[emptySlot] = 'extinguisher';
+                            updateInventoryDisplay();
+                            scene.remove(extinguisherGroup);
+                            showMessage("Fire extinguisher added to inventory");
+                            updateDebugInfo("Fire extinguisher collected");
+                            showSafetyTip("Fire Extinguisher", `Equipment: ${gameState.equipment.extinguisher.name}
+Type: ${gameState.equipment.extinguisher.type}
+Usage: ${gameState.equipment.extinguisher.usage}
+Capacity: ${gameState.equipment.extinguisher.capacity}
+Effective on: ${gameState.equipment.extinguisher.effectiveOn}`);
+                            updateHintGuide();
+                        } else {
+                            showMessage("Inventory full! Drop an item to pick up the extinguisher");
+                        }
+                    }
+                }
+            });
+        }
+
+        function createFireAlarm(x, y, z) {
+            // Create alarm group for better organization
+            const alarmGroup = new THREE.Group();
+
+            // Main box body
+            const bodyGeometry = new THREE.BoxGeometry(0.4, 0.6, 0.15);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.3;
+            alarmGroup.add(body);
+
+            // Top section with glass
+            const topGeometry = new THREE.BoxGeometry(0.35, 0.15, 0.16);
+            const topMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const top = new THREE.Mesh(topGeometry, topMaterial);
+            top.position.y = 0.525;
+            alarmGroup.add(top);
+
+            // Glass panel
+            const glassGeometry = new THREE.PlaneGeometry(0.3, 0.1);
+            const glassMaterial = new THREE.MeshLambertMaterial({
+                color: 0x87CEEB,
+                transparent: true,
+                opacity: 0.7
+            });
+            const glass = new THREE.Mesh(glassGeometry, glassMaterial);
+            glass.position.set(0, 0.525, 0.081);
+            alarmGroup.add(glass);
+
+            // Pull handle
+            const handleGeometry = new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8);
+            const handleMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+            handle.position.set(0, 0.45, 0.08);
+            handle.rotation.z = Math.PI / 2;
+            alarmGroup.add(handle);
+
+            // Handle ring
+            const ringGeometry = new THREE.TorusGeometry(0.06, 0.01, 8, 16);
+            const ringMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+            ring.position.set(0, 0.45, 0.08);
+            ring.rotation.z = Math.PI / 2;
+            alarmGroup.add(ring);
+
+            // Label
+            const labelGeometry = new THREE.PlaneGeometry(0.3, 0.08);
+            const labelMaterial = new THREE.MeshLambertMaterial({
+                color: 0xFFFFFF,
+                transparent: true,
+                opacity: 0.9
+            });
+            const label = new THREE.Mesh(labelGeometry, labelMaterial);
+            label.position.set(0, 0.2, 0.081);
+            alarmGroup.add(label);
+
+            // Label text (simulated)
+            const textGeometry = new THREE.PlaneGeometry(0.25, 0.05);
+            const textMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const text = new THREE.Mesh(textGeometry, textMaterial);
+            text.position.set(0, 0.2, 0.082);
+            alarmGroup.add(text);
+
+            // Warning symbol
+            const symbolGeometry = new THREE.PlaneGeometry(0.1, 0.1);
+            const symbolMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFF00 });
+            const symbol = new THREE.Mesh(symbolGeometry, symbolMaterial);
+            symbol.position.set(0, 0.35, 0.081);
+            alarmGroup.add(symbol);
+
+            alarmGroup.position.set(x, y, z);
+            scene.add(alarmGroup);
+
+            interactiveObjects.push({
+                type: 'alarm',
+                mesh: alarmGroup,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    gameState.objectives.find(obj => obj.id === 'alarm').completed = true;
+                    updateScore(50);
+                    showMessage("Fire alarm activated! Everyone will be alerted.");
+                    updateDebugInfo("Fire alarm activated");
+                    showSafetyTip("Fire Alarm System", `Equipment: ${gameState.equipment.alarm.name}
+Purpose: ${gameState.equipment.alarm.purpose}
+Activation: ${gameState.equipment.alarm.activation}
+Response: ${gameState.equipment.alarm.response}
+Important: Always activate alarm BEFORE attempting to fight fire!`);
+                    updateHintGuide();
+                }
+            });
+        }
+
+        function createFirstAidKit(x, y, z) {
+            // Create first aid kit group for better organization
+            const kitGroup = new THREE.Group();
+
+            // Main box body
+            const bodyGeometry = new THREE.BoxGeometry(0.6, 0.35, 0.25);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.175;
+            kitGroup.add(body);
+
+            // Lid
+            const lidGeometry = new THREE.BoxGeometry(0.62, 0.05, 0.27);
+            const lidMaterial = new THREE.MeshLambertMaterial({ color: 0xF0F0F0 });
+            const lid = new THREE.Mesh(lidGeometry, lidMaterial);
+            lid.position.set(0, 0.375, 0);
+            kitGroup.add(lid);
+
+            // Handle
+            const handleGeometry = new THREE.CylinderGeometry(0.02, 0.02, 0.3, 8);
+            const handleMaterial = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+            handle.position.set(0, 0.45, 0);
+            handle.rotation.z = Math.PI / 2;
+            kitGroup.add(handle);
+
+            // Handle grips
+            const gripGeometry = new THREE.SphereGeometry(0.025, 6, 4);
+            const gripMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+            const leftGrip = new THREE.Mesh(gripGeometry, gripMaterial);
+            leftGrip.position.set(-0.12, 0.45, 0);
+            kitGroup.add(leftGrip);
+
+            const rightGrip = new THREE.Mesh(gripGeometry, gripMaterial.clone());
+            rightGrip.position.set(0.12, 0.45, 0);
+            kitGroup.add(rightGrip);
+
+            // Latches
+            const latchGeometry = new THREE.BoxGeometry(0.08, 0.03, 0.02);
+            const latchMaterial = new THREE.MeshLambertMaterial({ color: 0xCCCCCC });
+            const leftLatch = new THREE.Mesh(latchGeometry, latchMaterial);
+            leftLatch.position.set(-0.2, 0.35, 0.12);
+            kitGroup.add(leftLatch);
+
+            const rightLatch = new THREE.Mesh(latchGeometry, latchMaterial.clone());
+            rightLatch.position.set(0.2, 0.35, 0.12);
+            kitGroup.add(rightLatch);
+
+            // Red cross on lid
+            const crossGeometry = new THREE.PlaneGeometry(0.3, 0.3);
+            const crossMaterial = new THREE.MeshBasicMaterial({
+                color: 0xFF0000,
+                side: THREE.DoubleSide
+            });
+            const cross = new THREE.Mesh(crossGeometry, crossMaterial);
+            cross.position.set(0, 0.38, 0.01);
+            kitGroup.add(cross);
+
+            // Medical symbol (caduceus simplified)
+            const staffGeometry = new THREE.CylinderGeometry(0.005, 0.005, 0.15, 6);
+            const staffMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const staff = new THREE.Mesh(staffGeometry, staffMaterial);
+            staff.position.set(0.25, 0.2, 0.13);
+            kitGroup.add(staff);
+
+            // Wings (simplified)
+            const wingGeometry = new THREE.PlaneGeometry(0.08, 0.06);
+            const wingMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const leftWing = new THREE.Mesh(wingGeometry, wingMaterial);
+            leftWing.position.set(0.25, 0.25, 0.13);
+            leftWing.rotation.z = Math.PI / 4;
+            kitGroup.add(leftWing);
+
+            const rightWing = new THREE.Mesh(wingGeometry, wingMaterial.clone());
+            rightWing.position.set(0.25, 0.15, 0.13);
+            rightWing.rotation.z = -Math.PI / 4;
+            kitGroup.add(rightWing);
+
+            // Label
+            const labelGeometry = new THREE.PlaneGeometry(0.4, 0.08);
+            const labelMaterial = new THREE.MeshLambertMaterial({
+                color: 0xFFFFFF,
+                transparent: true,
+                opacity: 0.9
+            });
+            const label = new THREE.Mesh(labelGeometry, labelMaterial);
+            label.position.set(0, 0.1, 0.13);
+            kitGroup.add(label);
+
+            // Label text (simulated)
+            const textGeometry = new THREE.PlaneGeometry(0.35, 0.05);
+            const textMaterial = new THREE.MeshLambertMaterial({ color: 0xFF0000 });
+            const text = new THREE.Mesh(textGeometry, textMaterial);
+            text.position.set(0, 0.1, 0.131);
+            kitGroup.add(text);
+
+            kitGroup.position.set(x, y, z);
+            scene.add(kitGroup);
+
+            interactiveObjects.push({
+                type: 'firstaid',
+                mesh: kitGroup,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    if (!gameState.inventory.includes('firstaid')) {
+                        const emptySlot = gameState.inventory.findIndex(slot => slot === null);
+                        if (emptySlot !== -1) {
+                            gameState.inventory[emptySlot] = 'firstaid';
+                            updateInventoryDisplay();
+                            scene.remove(kitGroup);
+                            showMessage("First aid kit collected");
+                            updateDebugInfo("First aid kit collected");
+                            showSafetyTip("First Aid Kit", `Equipment: ${gameState.equipment.firstaid.name}
+Contents: ${gameState.equipment.firstaid.contents}
+Usage: ${gameState.equipment.firstaid.usage}
+Limitations: ${gameState.equipment.firstaid.limitations}
+Remember: Always wear gloves and assess the situation first!`);
+                            updateHintGuide();
+                        }
+                    }
+                }
+            });
+        }
+
+        function createEmergencyWindow(x, y, z) {
+            const windowGeometry = new THREE.BoxGeometry(4, 3, 0.1);
+            const windowMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x87CEEB,
+                transparent: true,
+                opacity: 0.3
+            });
+            const emergencyWindow = new THREE.Mesh(windowGeometry, windowMaterial);
+            emergencyWindow.position.set(x, y, z);
+            scene.add(emergencyWindow);
+            
+            interactiveObjects.push({
+                type: 'window',
+                mesh: emergencyWindow,
+                position: { x, y, z },
+                interactable: true,
+                onInteract: () => {
+                    showSafetyTip("Emergency Exit - Window", "Windows as emergency exits:\n• Only use if on ground floor\n• Check if it opens safely\n• Clear landing area outside\n• Break glass ONLY as last resort\n• Use clothing to protect from sharp edges\n• ALWAYS try designated exits first!");
+                }
+            });
+        }
+
+        function createSafetyPosters() {
+            const posterPositions = [
+                { x: -20, y: 2, z: -24, type: 'evacuation' },
+                { x: 20, y: 2, z: -24, type: 'fire' },
+                { x: -24, y: 2, z: 0, type: 'firstaid' }
+            ];
+
+            posterPositions.forEach((pos, index) => {
+                const posterGeometry = new THREE.PlaneGeometry(3, 2);
+                const posterMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0x2196f3,
+                    side: THREE.DoubleSide
+                });
+                const poster = new THREE.Mesh(posterGeometry, posterMaterial);
+                poster.position.set(pos.x, pos.y, pos.z);
+                poster.rotation.y = pos.x > 0 ? -Math.PI/2 : Math.PI/2;
+                scene.add(poster);
+
+                interactiveObjects.push({
+                    type: 'poster',
+                    mesh: poster,
+                    position: pos,
+                    interactable: true,
+                    onInteract: () => {
+                        const tips = {
+                            evacuation: "EVACUATION PLAN:\n• Know two ways out of every room\n• Stay low in smoke - cleaner air near floor\n• Feel doors for heat before opening\n• Never use elevators during fire\n• Meet at designated assembly point\n• Account for all people",
+                            fire: "FIRE SAFETY:\n• Stop, Drop, and Roll if clothes catch fire\n• Test doors with back of hand\n• Close doors behind you to contain fire\n• Use stairs only\n• Alert others as you escape\n• Call 911 from safe location",
+                            firstaid: "EMERGENCY NUMBERS:\n• Fire Department: 911\n• Police: 911\n• Medical: 911\n• Poison Control: 1-800-222-1222\n\nAlways provide:\n• Your exact location\n• Nature of emergency\n• Number of people involved\n• Your callback number"
+                        };
+                        showSafetyTip("Safety Information", tips[pos.type]);
+                    }
+                });
+            });
+        }
+        
+        function createNPCs() {
+            const npcColors = [0x4169E1, 0x32CD32, 0x8B4513, 0xFF6347];
+            const npcClothingColors = [0xFFFFFF, 0x0000FF, 0x8B4513, 0xFFAAAA];
+            const npcHairColors = [0x8B4513, 0xFFD700, 0x000000, 0xFF6347];
+
+            gameState.npcs.forEach((npc, index) => {
+                // Create NPC group for better organization
+                const npcGroup = new THREE.Group();
+
+                // Body (torso) - more realistic with shirt and pants
+                const shirtGeometry = new THREE.CylinderGeometry(0.42, 0.48, 1.0, 12);
+                const shirtMaterial = new THREE.MeshLambertMaterial({ color: npcClothingColors[index % npcClothingColors.length] });
+                const shirt = new THREE.Mesh(shirtGeometry, shirtMaterial);
+                shirt.position.y = 0.5;
+                npcGroup.add(shirt);
+
+                // Head
+                const headGeometry = new THREE.SphereGeometry(0.25, 12, 8);
+                const headMaterial = new THREE.MeshLambertMaterial({ color: npcColors[index % npcColors.length] });
+                const head = new THREE.Mesh(headGeometry, headMaterial);
+                head.position.y = 1.25;
+                npcGroup.add(head);
+
+                // Hair
+                const hairGeometry = new THREE.SphereGeometry(0.26, 8, 6);
+                const hairMaterial = new THREE.MeshLambertMaterial({ color: npcHairColors[index % npcHairColors.length] });
+                const hair = new THREE.Mesh(hairGeometry, hairMaterial);
+                hair.position.y = 1.3;
+                hair.scale.y = 0.7;
+                npcGroup.add(hair);
+
+                // Arms
+                const armGeometry = new THREE.CylinderGeometry(0.08, 0.08, 0.6, 8);
+                const armMaterial = new THREE.MeshLambertMaterial({ color: npcClothingColors[index % npcClothingColors.length] });
+                const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+                leftArm.position.set(-0.35, 0.3, 0);
+                leftArm.rotation.z = Math.PI / 6;
+                npcGroup.add(leftArm);
+
+                const rightArm = new THREE.Mesh(armGeometry, armMaterial.clone());
+                rightArm.position.set(0.35, 0.3, 0);
+                rightArm.rotation.z = -Math.PI / 6;
+                npcGroup.add(rightArm);
+
+                // Legs
+                const legGeometry = new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8);
+                const legMaterial = new THREE.MeshLambertMaterial({ color: 0x000080 });
+                const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+                leftLeg.position.set(-0.15, -0.4, 0);
+                npcGroup.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeometry, legMaterial.clone());
+                rightLeg.position.set(0.15, -0.4, 0);
+                npcGroup.add(rightLeg);
+
+                // Special features based on NPC type
+                if (npc.name === 'Mr. Davis - Teacher') {
+                    // Add glasses
+                    const glassesGeometry = new THREE.TorusGeometry(0.12, 0.02, 4, 8, Math.PI);
+                    const glassesMaterial = new THREE.MeshLambertMaterial({ color: 0x000000 });
+                    const glasses = new THREE.Mesh(glassesGeometry, glassesMaterial);
+                    glasses.position.set(0, 1.4, 0.32);
+                    glasses.rotation.x = Math.PI / 6;
+                    npcGroup.add(glasses);
+                } else if (npc.name === 'Mr. Chen - Janitor') {
+                    // Add tool belt
+                    const beltGeometry = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 8);
+                    const beltMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                    const belt = new THREE.Mesh(beltGeometry, beltMaterial);
+                    belt.position.y = 0.3;
+                    npcGroup.add(belt);
+
+                    // Add key ring
+                    const keyGeometry = new THREE.CylinderGeometry(0.02, 0.02, 0.1, 4);
+                    const keyMaterial = new THREE.MeshLambertMaterial({ color: 0xFFD700 });
+                    const key = new THREE.Mesh(keyGeometry, keyMaterial);
+                    key.position.set(0.4, 0.35, 0);
+                    npcGroup.add(key);
+                } else if (npc.name === 'Alex - Injured Student') {
+                    // Add bandage/cast
+                    const bandageGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.3, 6);
+                    const bandageMaterial = new THREE.MeshLambertMaterial({ color: 0xFFFFFF });
+                    const bandage = new THREE.Mesh(bandageGeometry, bandageMaterial);
+                    bandage.position.set(0.3, -0.2, 0);
+                    bandage.rotation.z = Math.PI / 4;
+                    npcGroup.add(bandage);
+                }
+
+                npcGroup.position.set(npc.position.x, npc.position.y, npc.position.z);
+                scene.add(npcGroup);
+                npcMeshes.push(npcGroup);
+
+                interactiveObjects.push({
+                    type: 'npc',
+                    id: npc.id,
+                    mesh: npcGroup,
+                    position: npc.position,
+                    interactable: true,
+                    onInteract: () => {
+                        if (!npc.rescued) {
+                            if (npc.name === 'Alex - Injured Student' && gameState.inventory.includes('firstaid')) {
+                                npc.rescued = true;
+                                scene.remove(npcGroup);
+                                updateNPCRescueStatus();
+                                gameState.objectives.find(obj => obj.id === 'firstaid').completed = true;
+                                updateScore(75);
+                                showMessage(`You helped ${npc.name} with first aid!`);
+                                showNPCDialog(npc.name, "Thank you! The bandage helps. I can try to walk now with support.");
+                                showSafetyTip("First Aid Applied", "Good job treating the injury! Remember:\n• Keep injured person calm\n• Support injured area\n• Don't move unless necessary\n• Wait for professional medical help\n• Monitor breathing and consciousness");
+                                updateHintGuide();
+                            } else if (npc.name === 'Alex - Injured Student') {
+                                showNPCDialog(npc.name, npc.dialog + "\n\nI really need that first aid kit... My ankle is swelling up!");
+                            } else {
+                                npc.rescued = true;
+                                scene.remove(npcGroup);
+                                updateNPCRescueStatus();
+                                updateScore(50);
+                                showMessage(`Rescued ${npc.name}!`);
+                                showNPCDialog(npc.name, npc.dialog);
+                                showSafetyTip("Character Info", `${npc.name}\n${npc.description}\n\n${npc.needsHelp ? "This person needs immediate assistance!" : "This person can provide valuable information!"}`);
+                                updateHintGuide();
+                            }
+                            updateDebugInfo(`NPC interaction: ${npc.name}`);
+                        }
+                    }
+                });
+            });
+        }
+
+        function updateNPCRescueStatus() {
+            const rescuedCount = gameState.npcs.filter(n => n.rescued).length;
+            if (rescuedCount === gameState.npcs.length) {
+                gameState.objectives.find(obj => obj.id === 'rescue').completed = true;
+                updateHintGuide();
+            }
+        }
+
+        function showNPCDialog(name, message) {
+            document.getElementById('npcName').textContent = name;
+            document.getElementById('npcMessage').textContent = message;
+            document.getElementById('npcDialog').style.display = 'block';
+        }
+
+        function closeDialog() {
+            document.getElementById('npcDialog').style.display = 'none';
+            if (gameState.current === 'playing') {
+                requestPointerLock();
+                document.getElementById('gameCanvas').focus();
+            }
+        }
+
+        function showSafetyTip(title, content) {
+            document.getElementById('tipTitle').textContent = title;
+            document.getElementById('tipContent').textContent = content;
+            document.getElementById('safetyTip').style.display = 'block';
+        }
+
+        function closeSafetyTip() {
+            document.getElementById('safetyTip').style.display = 'none';
+            if (gameState.current === 'playing') {
+                requestPointerLock();
+                document.getElementById('gameCanvas').focus();
+            }
+        }
+        
+        function initEventListeners() {
+            window.addEventListener('resize', onWindowResize);
+            
+            // Menu buttons
+            document.getElementById('startGame').addEventListener('click', startGame);
+            document.getElementById('scenarioSelect').addEventListener('click', showScenarioSelect);
+            document.getElementById('settingsButton').addEventListener('click', showSettings);
+            document.getElementById('retryButton').addEventListener('click', retryScenario);
+            document.getElementById('menuButton').addEventListener('click', showMenu);
+            document.getElementById('nextScenario').addEventListener('click', nextScenario);
+            document.getElementById('successMenuButton').addEventListener('click', showMenu);
+            
+            // Keyboard controls
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('keyup', onKeyUp);
+            
+            // Mouse controls
+            document.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('click', requestPointerLock);
+            
+            // Pointer lock events
+            document.addEventListener('pointerlockchange', onPointerLockChange);
+            document.addEventListener('mozpointerlockchange', onPointerLockChange);
+            
+            console.log("Event listeners initialized");
+        }
+
+        function updateHintGuide() {
+            // Determine current step based on completed objectives
+            if (!gameState.objectives.find(obj => obj.id === 'alarm').completed) {
+                gameState.currentStep = 0;
+            } else if (!gameState.inventory.includes('extinguisher')) {
+                gameState.currentStep = 1;
+            } else if (!gameState.objectives.find(obj => obj.id === 'extinguisher').completed) {
+                gameState.currentStep = 2;
+            } else if (!gameState.inventory.includes('firstaid')) {
+                gameState.currentStep = 3;
+            } else if (!gameState.objectives.find(obj => obj.id === 'firstaid').completed) {
+                gameState.currentStep = 4;
+            } else if (!gameState.objectives.find(obj => obj.id === 'rescue').completed) {
+                gameState.currentStep = 5;
+            } else {
+                gameState.currentStep = 6;
+            }
+
+            // Update hint text
+            document.getElementById('currentHint').textContent = gameState.hints[gameState.currentStep];
+            
+            // Update progress dots
+            const progressContainer = document.getElementById('hintProgress');
+            progressContainer.innerHTML = '';
+            
+            for (let i = 0; i < gameState.hints.length; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'progress-dot';
+                if (i < gameState.currentStep) {
+                    dot.classList.add('completed');
+                } else if (i === gameState.currentStep) {
+                    dot.classList.add('active');
+                }
+                progressContainer.appendChild(dot);
+            }
+        }
+
+        function requestPointerLock() {
+            if (gameState.current === 'playing' && !isMouseLocked) {
+                document.getElementById('gameCanvas').requestPointerLock();
+            }
+        }
+
+        function onPointerLockChange() {
+            isMouseLocked = document.pointerLockElement === document.getElementById('gameCanvas');
+        }
+
+        function onMouseDown(event) {
+            if (isMouseLocked && gameState.current === 'playing') {
+                // Handle mouse clicks for interactions
+            }
+        }
+
+        function onMouseMove(event) {
+            if (isMouseLocked && gameState.current === 'playing') {
+                const movementX = event.movementX || event.mozMovementX || 0;
+                const movementY = event.movementY || event.mozMovementY || 0;
+                
+                yaw -= movementX * mouseSensitivity;
+                pitch -= movementY * mouseSensitivity;
+                pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, pitch));
+                
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+            }
+        }
+        
+        function onKeyDown(event) {
+            switch(event.code) {
+                case 'KeyW':
+                    gameState.moveForward = true;
+                    break;
+                case 'KeyS':
+                    gameState.moveBackward = true;
+                    break;
+                case 'KeyA':
+                    gameState.moveLeft = true;
+                    break;
+                case 'KeyD':
+                    gameState.moveRight = true;
+                    break;
+                case 'ShiftLeft':
+                    gameState.isRunning = true;
+                    break;
+                case 'Space':
+                    if (isOnGround && gameState.current === 'playing') {
+                        verticalVelocity = jumpForce;
+                        isOnGround = false;
+                    }
+                    break;
+                case 'KeyE':
+                    if (gameState.current === 'playing') {
+                        checkInteraction();
+                    }
+                    break;
+                case 'Digit1':
+                    gameState.activeSlot = 0;
+                    updateInventoryDisplay();
+                    break;
+                case 'Digit2':
+                    gameState.activeSlot = 1;
+                    updateInventoryDisplay();
+                    break;
+                case 'Digit3':
+                    gameState.activeSlot = 2;
+                    updateInventoryDisplay();
+                    break;
+                case 'Digit4':
+                    gameState.activeSlot = 3;
+                    updateInventoryDisplay();
+                    break;
+                case 'Digit5':
+                    gameState.activeSlot = 4;
+                    updateInventoryDisplay();
+                    break;
+                case 'KeyD':
+                    debugMode = !debugMode;
+                    updateDebugInfo(debugMode ? "Debug mode enabled" : "Debug mode disabled");
+                    break;
+                case 'Escape':
+                    if (isMouseLocked) {
+                        document.exitPointerLock();
+                    } else {
+                        showMenu();
+                    }
+                    break;
+            }
+        }
+
+        function onKeyUp(event) {
+            switch(event.code) {
+                case 'KeyW':
+                    gameState.moveForward = false;
+                    break;
+                case 'KeyS':
+                    gameState.moveBackward = false;
+                    break;
+                case 'KeyA':
+                    gameState.moveLeft = false;
+                    break;
+                case 'KeyD':
+                    gameState.moveRight = false;
+                    break;
+                case 'ShiftLeft':
+                    gameState.isRunning = false;
+                    break;
+            }
+        }
+        
+        function onWindowResize() {
+            if (camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+        
+        function updateMovement(delta) {
+            const speed = gameState.isRunning ? runSpeed : moveSpeed;
+            
+            gameState.velocity.x = 0;
+            gameState.velocity.z = 0;
+            
+            if (gameState.moveForward) {
+                gameState.velocity.z -= speed;
+            }
+            if (gameState.moveBackward) {
+                gameState.velocity.z += speed;
+            }
+            if (gameState.moveLeft) {
+                gameState.velocity.x -= speed;
+            }
+            if (gameState.moveRight) {
+                gameState.velocity.x += speed;
+            }
+            
+            // Apply rotation to velocity
+            gameState.velocity.applyEuler(new THREE.Euler(0, yaw, 0));
+            
+            // Update position
+            camera.position.x += gameState.velocity.x;
+            camera.position.z += gameState.velocity.z;
+            
+            // Apply gravity and jumping
+            verticalVelocity += gravity;
+            camera.position.y += verticalVelocity;
+            
+            // Ground collision
+            if (camera.position.y <= 1.6) {
+                camera.position.y = 1.6;
+                verticalVelocity = 0;
+                isOnGround = true;
+            }
+            
+            // Boundary checks
+            camera.position.x = Math.max(-24, Math.min(24, camera.position.x));
+            camera.position.z = Math.max(-24, Math.min(24, camera.position.z));
+        }
+        
+function checkInteraction() {
+    const playerPos = camera.position;
+    let closestObj = null;
+    let closestDistance = 4;
+    
+    interactiveObjects.forEach(obj => {
+        const objPos = new THREE.Vector3(obj.position.x, obj.position.y, obj.position.z);
+        const distance = playerPos.distanceTo(objPos);
+        if (distance < closestDistance) {
+            closestDistance = distance;
+            closestObj = obj;
+        }
+    });
+    
+    if (closestObj) {
+        closestObj.onInteract();
+    } else {
+        showMessage("Nothing to interact with nearby");
+    }
+}
+        
+        function showMessage(message) {
+            const prompt = document.getElementById('interactionPrompt');
+            prompt.textContent = message;
+            prompt.style.opacity = '1';
+            
+            setTimeout(() => {
+                prompt.style.opacity = '0';
+            }, 3000);
+        }
+        
+        function updateScore(points) {
+            gameState.score += points;
+            document.querySelector('#score div').textContent = gameState.score;
+        }
+        
+        function updateInventoryDisplay() {
+            const slots = document.querySelectorAll('.inventory-slot');
+            slots.forEach((slot, index) => {
+                let displayText = index + 1;
+                if (gameState.inventory[index] === 'extinguisher') displayText = 'FE';
+                if (gameState.inventory[index] === 'firstaid') displayText = 'FA';
+                
+                slot.textContent = displayText;
+                
+                if (index === gameState.activeSlot) {
+                    slot.classList.add('active');
+                } else {
+                    slot.classList.remove('active');
+                }
+            });
+        }
+        
+        function updateDebugInfo(message) {
+            const debugInfo = document.getElementById('debugInfo');
+            if (debugInfo) {
+                debugInfo.textContent = message;
+            }
+        }
+        
+        function clearScene() {
+            // Clear all objects from scene
+            while(scene.children.length > 0){
+                scene.remove(scene.children[0]);
+            }
+
+            // Reset arrays
+            objects.length = 0;
+            interactiveObjects.length = 0;
+            fireParticles.length = 0;
+            npcMeshes.length = 0;
+
+            // Re-add lighting
+            initLighting();
+        }
+
+        function startGame() {
+            console.log("Starting game...");
+            gameState.current = 'playing';
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('loadingScreen').style.display = 'none';
+
+            // Clear and recreate environment
+            clearScene();
+            initEnvironment();
+
+            // Reset game state
+            gameState.score = 0;
+            gameState.health = 100;
+            gameState.safety = 100;
+            gameState.time = gameState.maxTime;
+            gameState.inventory = [null, null, null, null, null];
+            gameState.activeSlot = 0;
+            gameState.objectives.forEach(obj => obj.completed = false);
+            gameState.npcs.forEach(npc => npc.rescued = false);
+            gameState.currentStep = 0; // Reset hint step
+
+            // Reset camera position
+            camera.position.set(0, 1.6, 5);
+            yaw = 0;
+            pitch = 0;
+            camera.rotation.set(0, 0, 0);
+
+            // Update UI
+            document.querySelector('#score div').textContent = '0';
+            document.querySelector('#health .meter-fill').style.width = '100%';
+            document.querySelector('#safety .meter-fill').style.width = '100%';
+            document.querySelector('#time .meter-fill').style.width = '100%';
+            updateInventoryDisplay();
+            updateHintGuide(); // Reset hint guide
+
+            // Request pointer lock
+            requestPointerLock();
+
+            // Start game timer
+            startGameTimer();
+
+            updateDebugInfo("Game started - Use WASD to move, Space to jump, Shift to run");
+            console.log("Game started successfully");
+        }
+        
+        function startGameTimer() {
+            const timerInterval = setInterval(() => {
+                if (gameState.current !== 'playing') {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                
+                gameState.time--;
+                const timePercent = (gameState.time / gameState.maxTime) * 100;
+                document.querySelector('#time .meter-fill').style.width = `${timePercent}%`;
+                
+                if (gameState.time <= 0) {
+                    gameOver();
+                    clearInterval(timerInterval);
+                }
+            }, 1000);
+        }
+        
+        function gameOver() {
+            gameState.current = 'gameOver';
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalTime').textContent = formatTime(gameState.maxTime - gameState.time);
+            document.getElementById('safetyRating').textContent = calculateSafetyRating();
+            updateDebugInfo("Game Over");
+        }
+        
+        function completeScenario() {
+            gameState.current = 'success';
+            document.getElementById('successScreen').style.display = 'flex';
+            document.getElementById('successScore').textContent = gameState.score;
+            document.getElementById('successTime').textContent = formatTime(gameState.maxTime - gameState.time);
+            document.getElementById('successRating').textContent = calculateSafetyRating();
+            document.getElementById('badgesEarned').textContent = determineBadges().join(', ');
+            updateDebugInfo("Scenario completed successfully!");
+        }
+        
+        function calculateSafetyRating() {
+            const score = gameState.score;
+            if (score >= 300) return 'Excellent';
+            if (score >= 200) return 'Good';
+            if (score >= 100) return 'Fair';
+            return 'Poor';
+        }
+        
+        function determineBadges() {
+            const badges = [];
+            if (gameState.score >= 200) badges.push('Fire Safety Expert');
+            if (gameState.time >= gameState.maxTime * 0.5) badges.push('Quick Thinker');
+            if (gameState.npcs.every(npc => npc.rescued)) badges.push('Heroic Rescuer');
+            if (gameState.objectives.find(obj => obj.id === 'firstaid').completed) badges.push('First Aid Provider');
+            return badges;
+        }
+        
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+        
+        function retryScenario() {
+            startGame();
+        }
+        
+        function showMenu() {
+            gameState.current = 'menu';
+            document.getElementById('menuScreen').style.display = 'flex';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('successScreen').style.display = 'none';
+            document.exitPointerLock();
+            updateDebugInfo("In main menu");
+        }
+        
+        function showScenarioSelect() {
+            document.getElementById('menuScreen').style.display = 'none';
+            document.getElementById('scenarioSelectScreen').style.display = 'flex';
+            document.getElementById('settingsScreen').style.display = 'none';
+            updateDebugInfo("Select a scenario to start training");
+        }
+
+        // Add event listeners for scenario cards
+        document.querySelectorAll('.scenario-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const selectedScenario = card.getAttribute('data-scenario');
+                gameState.scenario = selectedScenario;
+                loadScenarioConfig(selectedScenario);
+                document.getElementById('scenarioSelectScreen').style.display = 'none';
+                document.getElementById('menuScreen').style.display = 'flex';
+                updateDebugInfo(`Scenario selected: ${selectedScenario}. Click Start Training.`);
+            });
+        });
+
+        // Add event listener for back button in scenario select screen
+        document.getElementById('backToMenu').addEventListener('click', () => {
+            document.getElementById('scenarioSelectScreen').style.display = 'none';
+            document.getElementById('menuScreen').style.display = 'flex';
+            updateDebugInfo("Returned to main menu");
+        });
+        
+        function showSettings() {
+            alert('Settings would appear here in the full game.\nOptions: Graphics quality, Sound volume, Controls, Accessibility');
+        }
+        
+        function nextScenario() {
+            alert('Next scenario would load here in the full game.');
+        }
+        
+function simulateLoading() {
+    // Instant loading for testing
+    const progressFill = document.getElementById('progressFill');
+    progressFill.style.width = '100%';
+    
+    setTimeout(() => {
+        document.getElementById('loadingScreen').style.display = 'none';
+        document.getElementById('menuScreen').style.display = 'flex';
+        gameState.current = 'menu';
+        updateDebugInfo("Ready - Click Start Training");
+        console.log("Loading complete, menu shown");
+    }, 100); // Minimal delay for visual effect
+}
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (scene && camera && renderer && clock) {
+                const delta = Math.min(clock.getDelta(), 0.1);
+                
+                // Update movement
+                 if (gameState.current === 'playing') {       
+                    updateMovement(delta);
+                }
+                
+        // Animate fire particles
+        fireParticles.forEach(fire => {
+            fire.rotation.y += delta * 2;
+            const scale = 1 + Math.sin(Date.now() * 0.01) * 0.2;
+            fire.scale.set(scale, scale, scale);
+        });
+
+        // Earthquake ground wobble and falling rocks
+        if (gameState.scenario === 'earthquake' && gameState.current === 'playing') {
+            const wobbleAmount = 0.05;
+            const wobbleSpeed = 10;
+            const wobble = Math.sin(Date.now() * 0.01 * wobbleSpeed) * wobbleAmount;
+            camera.position.x += wobble;
+            camera.position.z += wobble;
+
+            // Small rocks falling
+            if (!gameState.earthquakeRocks) {
+                gameState.earthquakeRocks = [];
+                for (let i = 0; i < 10; i++) {
+                    const rockGeometry = new THREE.SphereGeometry(0.1 + Math.random() * 0.2, 6, 4);
+                    const rockMaterial = new THREE.MeshLambertMaterial({ color: 0x888888 });
+                    const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+                    rock.position.set(Math.random() * 40 - 20, 5 + Math.random() * 5, Math.random() * 40 - 20);
+                    rock.castShadow = true;
+                    scene.add(rock);
+                    gameState.earthquakeRocks.push({ mesh: rock, velocity: 0 });
+                }
+            }
+
+            gameState.earthquakeRocks.forEach(rockObj => {
+                rockObj.velocity += gravity * 0.5;
+                rockObj.mesh.position.y += rockObj.velocity;
+                if (rockObj.mesh.position.y <= 0.5) {
+                    rockObj.mesh.position.y = 0.5;
+                    rockObj.velocity = 0;
+                }
+            });
+        }
+
+        // Flood water rising and player movement to higher ground
+        if (gameState.scenario === 'flood' && gameState.current === 'playing') {
+            if (!gameState.waterLevel) {
+                gameState.waterLevel = 0;
+                gameState.waterMesh = null;
+                // Create water mesh if not exists
+                const waterGeometry = new THREE.PlaneGeometry(50, 50);
+                const waterMaterial = new THREE.MeshBasicMaterial({ color: 0x1e90ff, transparent: true, opacity: 0.5 });
+                gameState.waterMesh = new THREE.Mesh(waterGeometry, waterMaterial);
+                gameState.waterMesh.rotation.x = -Math.PI / 2;
+                gameState.waterMesh.position.y = gameState.waterLevel;
+                scene.add(gameState.waterMesh);
+            }
+            // Increase water level gradually
+            if (gameState.waterLevel < 3) {
+                gameState.waterLevel += delta * 0.1;
+                gameState.waterMesh.position.y = gameState.waterLevel;
+            }
+
+            // If player is below water level, reduce health and show warning
+            if (camera.position.y < gameState.waterLevel + 1.6) {
+                gameState.health -= delta * 5;
+                if (gameState.health < 0) gameState.health = 0;
+                document.querySelector('#health .meter-fill').style.width = `${gameState.health}%`;
+                showMessage("Warning: Water rising! Move to higher ground!");
+            }
+        }
+        
+        // Animate NPCs
+        npcMeshes.forEach((npc, index) => {
+            if (gameState.npcs[index] && !gameState.npcs[index].rescued) {
+                // Slight swaying motion instead of spinning
+                npc.rotation.y = Math.sin(Date.now() * 0.001 + index) * 0.1;
+                // Bobbing motion
+                npc.position.y = gameState.npcs[index].position.y + 1 + Math.sin(Date.now() * 0.003 + index) * 0.1;
+            }
+        });
+        
+        renderer.render(scene, camera);
+    }
+}
+        
+        // Initialize the game when the page loads
+        window.addEventListener('load', function() {
+            console.log("Page loaded, initializing game...");
+            init();
+            simulateLoading();
+            initEventListeners();
+            animate();
+        });
+    </script>
+<script id="dhws-dataInjector" src="../public/dhws-data-injector.js"></script>
+</body>
+</html>
+main.txt
+Displaying main.txt.
